@@ -8,6 +8,7 @@ import {
 import {
   AWS_ACCESS_KEY_ID,
   AWS_BUCKET_NAME,
+  AWS_ENDPOINT,
   AWS_SECRET_ACCESS_KEY,
 } from "../config/constants.js";
 
@@ -16,6 +17,7 @@ const s3Client = new S3Client({
     accessKeyId: AWS_ACCESS_KEY_ID,
     secretAccessKey: AWS_SECRET_ACCESS_KEY,
   },
+  ...(AWS_ENDPOINT ? { endpoint: AWS_ENDPOINT, forcePathStyle: true } : {}),
 });
 
 /**

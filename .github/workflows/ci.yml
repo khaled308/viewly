@@ -29,6 +29,12 @@ jobs:
         run: |
           find . -name '*.js' -not -path './node_modules/*' -print0 | xargs -0 -n1 node --check
 
+      # upload-service and watch-service have tests; the transcoder does not yet.
+      - name: Tests
+        if: matrix.service != 'transcoder-service'
+        working-directory: ${{ matrix.service }}
+        run: npm test
+
   client:
     runs-on: ubuntu-latest
 

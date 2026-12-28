@@ -36,6 +36,46 @@ own `package.json` and Dockerfile where present.
 - **Private playback.** The watch service signs URLs with `@aws-sdk/s3-request-presigner` and
   `expiresIn: 3600`.
 
+## Tests
+
+`upload-service` and `watch-service` have tests (`node:test`, no database or bucket needed):
+
+```sh
+cd upload-service && npm test
+cd watch-service && npm test
+```
+
+- **upload-service** starts a stub S3 on a local port and points the client at it with `AWS_ENDPOINT`,
+  so the multipart path runs the real SDK and the real controller: initialize opens an upload and
+  answers its id, and a missing file name, chunk or parts list is a 400. A schema test asserts the
+  table carries a unique index on `url` and an index on `created_at`.
+- **watch-service** asks for a signed URL and checks it is signed, points at the object and expires in
+  an hour. The same schema test runs against its copy of the table.
+
+Neither suite touches Postgres or Kafka; the database write path is covered by the schema tests, not
+by a live database.
+
+## Schema
+
+The `videos` table is defined twice, once per service that reads it. Both copies now carry
+`created_at` and `updated_at`, a unique index on `url` (a retried complete-upload cannot insert the
+same object twice) and an index on `created_at` (the home page lists newest first).
+
+The services sync the schema with `drizzle-kit push`, so there is no migration to run. An existing
+database needs the same three changes by hand:
+
+```sql
+ALTER TABLE videos
+  ADD COLUMN created_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN updated_at timestamptz NOT NULL DEFAULT now();
+
+CREATE UNIQUE INDEX videos_url_key ON videos (url);
+CREATE INDEX videos_created_at_idx ON videos (created_at);
+```
+
+The unique index fails if the table already holds the same `url` twice, which is the duplicate the
+constraint exists to stop; remove the extra rows first.
+
 ## Running it
 
 Each service reads its own environment. The ones that matter:
